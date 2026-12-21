@@ -1,0 +1,6 @@
+#!/bin/sh
+# cc-standard-checks: secrets, own-code security scan, tests (Command Centre, cc.mjs setup). Never --no-verify.
+CC="C:/Users/tzpin/Desktop/command-centre/src/precommit.mjs"
+if [ -f "$CC" ]; then exec node "$CC"; fi
+echo "pre-commit: Command Centre checks not found at $CC: skipped (the weekly gate still checks this project)" >&2
+exit 0

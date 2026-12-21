@@ -1,0 +1,56 @@
+# Release gate (Command Centre, cc.mjs setup): secrets, dependencies, own-code scan, types, tests.
+# Runs on a release tag, weekly and by hand: not on every push (GitHub minutes). Same checks as `cc.mjs gate`.
+# Needs the secret CC_GATE_KEY: a read-only deploy key on tzpinney/cc-gate, the gate code's own repo (cc.mjs ci adds it).
+name: Release gate
+on:
+  push:
+    tags: ["cc-release-*"]
+  schedule:
+    - cron: "46 16 * * 6"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cc-gate-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Gate code (read-only key, its own repo)
+        uses: actions/checkout@v7
+        with:
+          repository: tzpinney/cc-gate
+          ssh-key: ${{ secrets.CC_GATE_KEY }}
+          path: .cc-gate
+          sparse-checkout: src
+          persist-credentials: false
+      - name: Move it out of the project (so no scan reads it)
+        run: mv .cc-gate "$RUNNER_TEMP/cc"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/setup-dotnet@v6
+        if: hashFiles('**/*.csproj') != ''
+        with:
+          dotnet-version: 10.0.x
+      - name: Security tools (pinned, SHA-256 checked)
+        run: |
+          set -euo pipefail
+          T="$RUNNER_TEMP/sec-tools"; mkdir -p "$T/gitleaks" "$T/osv-scanner" "$RUNNER_TEMP/ts"
+          curl -fsSL -o "$RUNNER_TEMP/gl.tgz" "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/gl.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gl.tgz" -C "$T/gitleaks" gitleaks
+          curl -fsSL -o "$T/osv-scanner/osv-scanner" "https://github.com/google/osv-scanner/releases/download/v2.6.0/osv-scanner_linux_amd64"
+          echo "ca69b3d3cd08f889a49dc0a383122f71cc528b83803671df5fd874d97485b108  $T/osv-scanner/osv-scanner" | sha256sum -c -
+          chmod +x "$T/gitleaks/gitleaks" "$T/osv-scanner/osv-scanner"
+          npm install --prefix "$RUNNER_TEMP/ts" --no-audit --no-fund typescript@6.0.3
+          echo "SEC_TOOLS=$T" >> "$GITHUB_ENV"
+          echo "NODE_PATH=$RUNNER_TEMP/ts/node_modules" >> "$GITHUB_ENV"
+      - name: Release gate
+        run: node "$RUNNER_TEMP/cc/src/gate-ci.mjs" "$GITHUB_WORKSPACE" --phases secrets,deps,code,types,tests

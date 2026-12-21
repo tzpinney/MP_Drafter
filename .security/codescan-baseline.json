@@ -1,0 +1,8 @@
+{
+ "app.js": {
+  "xss-html": 3
+ },
+ "scripts/build-mps.mjs": {
+  "ssrf-fetch": 1
+ }
+}
