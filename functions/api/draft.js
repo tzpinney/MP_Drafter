@@ -123,11 +123,12 @@ function stripGreetingSignoff(text) {
 export async function onRequestPost({ request, env }) {
   let data;
   try { data = await request.json(); } catch { return json({ ok: false, reason: "bad-request" }, 400); }
+  if (!data || typeof data !== "object") return json({ ok: false, reason: "bad-request" }, 400);
 
   const verified = await verifyTurnstile(data.turnstileToken, env.TURNSTILE_SECRET, request.headers.get("CF-Connecting-IP"));
   if (!verified) return json({ ok: false, reason: "turnstile" });
 
-  const ids = Array.isArray(data.concerns) ? uniq(data.concerns.filter(id => CONCERNS[id])) : [];
+  const ids = Array.isArray(data.concerns) ? uniq(data.concerns.filter(id => Object.hasOwn(CONCERNS, id))) : [];
   if (!ids.length) return json({ ok: false, reason: "no-concerns" });
 
   const prompt = buildPrompt({
