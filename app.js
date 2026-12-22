@@ -38,7 +38,7 @@ function stateForPostcode(pc) {
   const n = parseInt(pc, 10);
   if ((n >= 200 && n <= 299) || (n >= 2600 && n <= 2618) || (n >= 2900 && n <= 2920)) return "ACT";
   if ((n >= 800 && n <= 999)) return "NT";
-  if ((n >= 1000 && n <= 2599) || (n >= 2619 && n <= 2898) || (n >= 2921 && n <= 2999)) return "NSW";
+  if ((n >= 1000 && n <= 2599) || (n >= 2619 && n <= 2899) || (n >= 2921 && n <= 2999)) return "NSW";
   if ((n >= 3000 && n <= 3999) || (n >= 8000 && n <= 8999)) return "VIC";
   if ((n >= 4000 && n <= 4999) || (n >= 9000 && n <= 9999)) return "QLD";
   if (n >= 5000 && n <= 5999) return "SA";
@@ -244,8 +244,9 @@ function renderMp() {
       note.append(link, "."); box.append(note);
     }
   } else if (r.mode === "choice") {
+    // codescan-ok: a fixed string written here; no user or data-file text goes into it
     $("mpChoiceNote").innerHTML = "Your suburb is split between more than one electorate. Pick yours — if you're not sure, check the <a href=\"https://electorate.aec.gov.au/\" target=\"_blank\" rel=\"noopener noreferrer\">AEC electorate finder</a>.";
-    const box = $("mpChoiceBtns"); box.innerHTML = "";
+    const box = $("mpChoiceBtns"); box.textContent = "";
     r.list.forEach(e => {
       const b = document.createElement("button");
       b.type = "button"; b.className = "btn small";
@@ -257,7 +258,7 @@ function renderMp() {
 }
 
 function renderConcerns() {
-  const box = $("concerns"); box.innerHTML = "";
+  const box = $("concerns"); box.textContent = "";
   CONCERNS.forEach(c => {
     const b = document.createElement("button");
     b.type = "button"; b.className = "concern"; b.id = "c-" + c.id;
@@ -340,7 +341,7 @@ $("copyPrompt").onclick = () => copy(aiPrompt(), "Prompt");
 $("useAi").onclick = () => {
   let b = $("aiPaste").value.trim();
   if (!b) { toast("Paste the AI's draft into the box first."); return; }
-  b = b.replace(/^dear[^\n]*\n+/i, "").replace(/\n+(yours sincerely|kind regards|regards|sincerely)[\s\S]*$/i, "").trim();
+  b = b.replace(/^dear[^\n]*\n+/i, "").replace(/\n+(yours sincerely|yours faithfully|kind regards|regards|sincerely)[\s\S]*$/i, "").trim();
   state.aiBody = b; state.source = "ai"; state.dirty = false; $("dirtyNote").hidden = true; update(); toast("Using the AI draft.");
 };
 $("copyLetter").onclick = () => copy($("letter").value, "Letter", $("letter"));

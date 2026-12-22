@@ -15,7 +15,7 @@
 import { execFileSync } from "node:child_process";
 import { writeFileSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
@@ -25,14 +25,22 @@ const PDF_URL = "https://www.aph.gov.au/-/media/03_Senators_and_Members/32_Membe
 const outPath = fileURLToPath(new URL("../data/mps.json", import.meta.url));
 const check = process.argv.includes("--check");
 
+// The CSV link is scraped from a web page: only ever fetch from Parliament's own site over https.
+export function aphUrl(url) {
+  const u = new URL(url, CSV_PAGE);
+  if (u.protocol !== "https:" || !/(^|\.)aph\.gov\.au$/.test(u.hostname)) throw new Error(`Refusing to fetch outside aph.gov.au: ${u.href}`);
+  return u.href;
+}
+
 async function get(url, asBuffer = false) {
-  const res = await fetch(url, { headers: { "User-Agent": UA } });
+  // codescan-ok: aphUrl() limits this to https on aph.gov.au
+  const res = await fetch(aphUrl(url), { headers: { "User-Agent": UA } });
   if (!res.ok) throw new Error(`GET ${url} -> HTTP ${res.status}`);
   return asBuffer ? Buffer.from(await res.arrayBuffer()) : res.text();
 }
 
 // --- tiny CSV parser (handles quoted fields with embedded commas) -------------
-function parseCsv(text) {
+export function parseCsv(text) {
   const rows = [];
   let row = [], field = "", q = false;
   for (let i = 0; i < text.length; i++) {
@@ -132,4 +140,5 @@ async function main() {
   else { writeFileSync(outPath, json); console.error("Wrote " + outPath); }
 }
 
-main().catch(e => { console.error(e); process.exit(1); });
+// run only as a script, so the tests can import the helpers
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch(e => { console.error(e); process.exit(1); });

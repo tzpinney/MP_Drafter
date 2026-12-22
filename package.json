@@ -4,6 +4,7 @@
   "type": "module",
   "description": "Build scripts for the Proof Enough site data. Not used at runtime.",
   "scripts": {
+    "test": "node --test",
     "build:mps": "node scripts/build-mps.mjs",
     "build:localities": "node scripts/build-localities.mjs"
   },
